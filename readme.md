@@ -1,8 +1,12 @@
-# 						(captcha-web-sdk) 
+# (captcha-web-sdk) 
 
-# ([TIANAI-CAPTCHA)](https://gitee.com/tianai/tianai-captcha)验证码前端SDK
+# ([TIANAI-CAPTCHA)](https://gitee.com/tianai/tianai-captcha/)验证码前端SDK
 
+## 说明
 
+本仓库基于原天爱验证码(v1.5.5)前端 SDK 进行维护，主要针对实际项目使用过程中暴露出的空对象访问、属性/方法读取报错等问题做了鲁棒性增强与若干 bug 修复。
+
+当前优化重点为滑块验证码及其依赖的公共逻辑，在尽量保持原有使用方式和接口不变的前提下，提升运行稳定性与容错能力。
 
 | 条目     |                                                              |
 | -------- | ------------------------------------------------------------ |
@@ -105,4 +109,3 @@ const style =    {
      console.log("初始化tac失败", e);
  })
 ```
-
