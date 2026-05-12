@@ -12,7 +12,7 @@ function printLog(params) {
  * @param event event
  */
 function clearPreventDefault(event) {
-    if (event.preventDefault) {
+    if (event && event.preventDefault) {
         event.preventDefault();
     }
 }
@@ -23,6 +23,9 @@ function clearPreventDefault(event) {
  */
 function clearAllPreventDefault(dom) {
     Dom(dom).each((el) => {
+        if (!el) {
+            return;
+        }
         // 手机端
         el.addEventListener('touchmove', clearPreventDefault, {passive: false});
         // pc端
@@ -32,6 +35,9 @@ function clearAllPreventDefault(dom) {
 
 function reductionAllPreventDefault(dom) {
     Dom(dom).each(function (el) {
+        if (!el) {
+            return;
+        }
         el.removeEventListener('touchmove', clearPreventDefault);
         el.addEventListener('mousemove', clearPreventDefault);
     });
@@ -43,6 +49,9 @@ function reductionAllPreventDefault(dom) {
  * @returns {{x: number, y: number}}
  */
 function getCurrentCoordinate(event) {
+    if (!event) {
+        return {x: 0, y: 0};
+    }
     if (event.pageX !== null && event.pageX !== undefined) {
         return {
             x: Math.round(event.pageX),
@@ -60,6 +69,9 @@ function getCurrentCoordinate(event) {
         // 鼠标触摸事件
         targetTouches = event.originalEvent.targetTouches;
     }
+    if (!targetTouches || !targetTouches[0]) {
+        return {x: 0, y: 0};
+    }
     if (targetTouches[0].pageX !== null && targetTouches[0].pageX !== undefined) {
         return {
             x: Math.round(targetTouches[0].pageX),
@@ -73,15 +85,22 @@ function getCurrentCoordinate(event) {
 }
 
 function down(currentCaptcha, event) {
+    if (!currentCaptcha || !currentCaptcha.currentCaptchaData) {
+        return;
+    }
+    const currentCaptchaData = currentCaptcha.currentCaptchaData;
+    if (!Array.isArray(currentCaptchaData.trackList)) {
+        return;
+    }
     // debugger
     const coordinate = getCurrentCoordinate(event);
     let startX = coordinate.x;
     let startY = coordinate.y;
-    currentCaptcha.currentCaptchaData.startX = startX;
-    currentCaptcha.currentCaptchaData.startY = startY;
-    const trackList = currentCaptcha.currentCaptchaData.trackList;
-    currentCaptcha.currentCaptchaData.startTime = new Date();
-    const startTime = currentCaptcha.currentCaptchaData.startTime;
+    currentCaptchaData.startX = startX;
+    currentCaptchaData.startY = startY;
+    const trackList = currentCaptchaData.trackList;
+    currentCaptchaData.startTime = new Date();
+    const startTime = currentCaptchaData.startTime;
 
     trackList.push({
         x: coordinate.x,
@@ -104,19 +123,25 @@ function down(currentCaptcha, event) {
 }
 
 function move(currentCaptcha, event) {
-    if (event.touches && event.touches.length > 0) {
+    if (!currentCaptcha || !currentCaptcha.currentCaptchaData) {
+        return;
+    }
+    if (event && event.touches && event.touches.length > 0) {
         event = event.touches[0];
     }
     // debugger
     const coordinate = getCurrentCoordinate(event);
     let pageX = coordinate.x;
     let pageY = coordinate.y;
-    const startX = currentCaptcha.currentCaptchaData.startX;
-    const startY = currentCaptcha.currentCaptchaData.startY;
-    const startTime = currentCaptcha.currentCaptchaData.startTime;
-    const end = currentCaptcha.currentCaptchaData.end;
-    const bgImageWidth = currentCaptcha.currentCaptchaData.bgImageWidth;
-    const trackList = currentCaptcha.currentCaptchaData.trackList;
+    const currentCaptchaData = currentCaptcha.currentCaptchaData;
+    const startX = currentCaptchaData.startX;
+    const startY = currentCaptchaData.startY;
+    const startTime = currentCaptchaData.startTime;
+    const end = typeof currentCaptchaData.end === "number" ? currentCaptchaData.end : currentCaptchaData.bgImageWidth || 0;
+    const trackList = currentCaptchaData.trackList;
+    if (startX === undefined || startY === undefined || !startTime || !trackList) {
+        return;
+    }
     let moveX = pageX - startX;
     let moveY = pageY - startY;
     const track = {
@@ -131,8 +156,8 @@ function move(currentCaptcha, event) {
     } else if (moveX > end) {
         moveX = end;
     }
-    currentCaptcha.currentCaptchaData.moveX = moveX;
-    currentCaptcha.currentCaptchaData.moveY = moveY;
+    currentCaptchaData.moveX = moveX;
+    currentCaptchaData.moveY = moveY;
     if (currentCaptcha.doMove) {
         currentCaptcha.doMove(event, currentCaptcha);
     }
@@ -153,10 +178,17 @@ function destroyEvent(currentCaptcha) {
 
 function up(currentCaptcha, event) {
     destroyEvent(currentCaptcha);
+    if (!currentCaptcha || !currentCaptcha.currentCaptchaData) {
+        return;
+    }
     const coordinate = getCurrentCoordinate(event);
-    currentCaptcha.currentCaptchaData.stopTime = new Date();
-    const startTime = currentCaptcha.currentCaptchaData.startTime;
-    const trackList = currentCaptcha.currentCaptchaData.trackList;
+    const currentCaptchaData = currentCaptcha.currentCaptchaData;
+    currentCaptchaData.stopTime = new Date();
+    const startTime = currentCaptchaData.startTime;
+    const trackList = currentCaptchaData.trackList;
+    if (!startTime || !trackList) {
+        return;
+    }
 
     const track = {
         x: coordinate.x,
@@ -171,7 +203,9 @@ function up(currentCaptcha, event) {
     if (currentCaptcha.doUp) {
         currentCaptcha.doUp(event, currentCaptcha)
     }
-    currentCaptcha.endCallback(currentCaptcha.currentCaptchaData, currentCaptcha);
+    if (currentCaptcha.endCallback) {
+        currentCaptcha.endCallback(currentCaptchaData, currentCaptcha);
+    }
 }
 
 function initConfig(bgImageWidth, bgImageHeight, templateImageWidth, templateImageHeight, end) {
@@ -181,11 +215,11 @@ function initConfig(bgImageWidth, bgImageHeight, templateImageWidth, templateIma
         trackList: [],
         movePercent: 0,
         clickCount: 0,
-        bgImageWidth: Math.round(bgImageWidth),
-        bgImageHeight: Math.round(bgImageHeight),
-        templateImageWidth: Math.round(templateImageWidth),
-        templateImageHeight: Math.round(templateImageHeight),
-        end: end
+        bgImageWidth: Math.round(bgImageWidth || 0),
+        bgImageHeight: Math.round(bgImageHeight || 0),
+        templateImageWidth: Math.round(templateImageWidth || 0),
+        templateImageHeight: Math.round(templateImageHeight || 0),
+        end: end || 0
     }
     printLog(["init", currentCaptchaConfig]);
     return currentCaptchaConfig;
@@ -193,6 +227,12 @@ function initConfig(bgImageWidth, bgImageHeight, templateImageWidth, templateIma
 
 function closeTips(el, callback) {
     const tipEl = Dom(el).find("#tianai-captcha-tips");
+    if (!tipEl) {
+        if (callback) {
+            setTimeout(callback, .35);
+        }
+        return;
+    }
     tipEl.removeClass("tianai-captcha-tips-on")
     // tipEl.removeClass("tianai-captcha-tips-success")
     // tipEl.removeClass("tianai-captcha-tips-error")
@@ -204,6 +244,12 @@ function closeTips(el, callback) {
 
 function showTips(el, msg, type, callback) {
     const tipEl = Dom(el).find("#tianai-captcha-tips");
+    if (!tipEl) {
+        if (callback) {
+            setTimeout(callback, 1000);
+        }
+        return;
+    }
     tipEl.text(msg);
     if (type === 1) {
         // 成功
@@ -216,7 +262,9 @@ function showTips(el, msg, type, callback) {
     }
     tipEl.addClass("tianai-captcha-tips-on");
     // 延时
-    setTimeout(callback, 1000);
+    if (callback) {
+        setTimeout(callback, 1000);
+    }
 }
 
 class CommonCaptcha {
@@ -225,7 +273,7 @@ class CommonCaptcha {
     }
 
     closeTips(msg, callback) {
-        closeTips(this.el, msg, callback)
+        closeTips(this.el, typeof msg === "function" ? msg : callback)
     }
 }
 
@@ -246,20 +294,29 @@ class DomEl {
         } else if (typeof domStr === "string") {
             this.dom = document.querySelector(domStr)
             this.domStr = domStr;
-        } else if (typeof document === 'object' && typeof document.nodeType !== 'undefined') {
+        } else if (domStr && typeof domStr === 'object' && typeof domStr.nodeType !== 'undefined') {
             this.dom = domStr;
             this.domStr = domStr.nodeName;
         } else {
-            throw new Error("不支持的类型");
+            this.dom = null;
+            this.domStr = domStr;
         }
     }
 
     each(callback) {
-        this.getTarget().querySelectorAll("*").forEach(callback);
+        const target = this.getTarget();
+        if (!target || !target.querySelectorAll || !callback) {
+            return this;
+        }
+        target.querySelectorAll("*").forEach(callback);
+        return this;
     }
 
     removeClass(className) {
         let element = this.getTarget();
+        if (!element) {
+            return this;
+        }
         if (element.classList) {
             // 使用 classList API 移除类
             element.classList.remove(className);
@@ -274,6 +331,9 @@ class DomEl {
 
     addClass(className) {
         const element = this.getTarget();
+        if (!element) {
+            return this;
+        }
         if (element.classList) {
             // 使用 classList API 添加类
             element.classList.add(className);
@@ -288,7 +348,11 @@ class DomEl {
     }
 
     find(str) {
-        const el = this.getTarget().querySelector(str);
+        const target = this.getTarget();
+        if (!target || !target.querySelector) {
+            return null;
+        }
+        const el = target.querySelector(str);
         if (el) {
             return new DomEl(str, el);
         }
@@ -296,7 +360,11 @@ class DomEl {
     }
 
     children(selector) {
-        const childNodes = this.getTarget().childNodes;
+        const target = this.getTarget();
+        if (!target || !target.childNodes) {
+            return null;
+        }
+        const childNodes = target.childNodes;
         for (let i = 0; i < childNodes.length; i++) {
             if (childNodes[i].nodeType === 1 && childNodes[i].matches(selector)) {
                 return new DomEl(selector, childNodes[i]);
@@ -306,45 +374,63 @@ class DomEl {
     }
 
     remove() {
-        this.getTarget().remove();
+        const target = this.getTarget();
+        if (target && target.remove) {
+            target.remove();
+        }
         return null;
     }
 
     css(property, value) {
+        const target = this.getTarget();
+        if (!target || !target.style) {
+            return typeof value === 'undefined' ? undefined : this;
+        }
         if (typeof property === 'string' && typeof value === 'string') {
             // 设置单个属性
-            this.getTarget().style[property] = value;
+            target.style[property] = value;
         } else if (typeof property === 'object') {
             // 设置多个属性
             for (var prop in property) {
                 if (property.hasOwnProperty(prop)) {
-                    this.getTarget().style[prop] = property[prop];
+                    target.style[prop] = property[prop];
                 }
             }
         } else if (typeof property === 'string' && typeof value === 'undefined') {
             // 获取单个属性
-            return window.getComputedStyle(element)[property];
+            return window.getComputedStyle(target)[property];
         }
+        return this;
     }
 
     attr(attributeName, value) {
+        const target = this.getTarget();
+        if (!target) {
+            return value === undefined ? undefined : this;
+        }
         if (value === undefined) {
             // 如果未提供值，则返回属性的当前值
-            return this.getTarget().getAttribute(attributeName);
+            return target.getAttribute(attributeName);
         } else {
             // 如果提供了值，则设置属性的值
-            this.getTarget().setAttribute(attributeName, value);
+            target.setAttribute(attributeName, value);
         }
         return this;
     }
 
     text(str) {
-        this.getTarget().innerText = str;
+        const target = this.getTarget();
+        if (target) {
+            target.innerText = str;
+        }
         return this;
     }
 
     html(str) {
-        this.getTarget().innerHtml = str;
+        const target = this.getTarget();
+        if (target) {
+            target.innerHTML = str;
+        }
         return this;
     }
 
@@ -358,12 +444,16 @@ class DomEl {
     }
 
     append(content) {
+        const target = this.getTarget();
+        if (!target) {
+            return this;
+        }
         if (typeof content === 'string') {
-            this.getTarget().insertAdjacentHTML("beforeend", content);
+            target.insertAdjacentHTML("beforeend", content);
         } else if (content instanceof HTMLElement) {
-            this.getTarget().appendChild(content);
+            target.appendChild(content);
         } else {
-            throw new Error('Invalid content type');
+            return this;
         }
         return this;
     }
@@ -384,28 +474,37 @@ class DomEl {
     }
 
     on(eventType, fun) {
-        this.getTarget().addEventListener(eventType, fun, {passive: true});
+        const target = this.getTarget();
+        if (target && target.addEventListener && fun) {
+            target.addEventListener(eventType, fun, {passive: true});
+        }
         return this;
     }
 
     width() {
-        return this.getTarget().offsetWidth;
+        const target = this.getTarget();
+        return target ? target.offsetWidth : 0;
     }
 
     height() {
-        return this.getTarget().offsetHeight;
+        const target = this.getTarget();
+        return target ? target.offsetHeight : 0;
     }
 
     getTarget() {
         if (this.dom) {
             return this.dom;
         }
-        throw new Error("dom不存在: [" + this.domStr + "]");
+        return null;
     }
 }
 
 function http(options) {
     return new Promise(function (resolve, reject) {
+        if (!options || !options.url) {
+            reject(new Error('Request url is required'));
+            return;
+        }
         var xhr = new XMLHttpRequest();
         xhr.open(options.method || 'GET', options.url);
         // 设置请求头
@@ -438,6 +537,9 @@ function http(options) {
 }
 
 function isEmptyObject(obj) {
+    if (!obj) {
+        return true;
+    }
     for (var key in obj) {
         if (obj.hasOwnProperty(key)) {
             return false; // 对象不为空

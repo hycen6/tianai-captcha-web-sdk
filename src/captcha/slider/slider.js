@@ -16,10 +16,13 @@ import {
 
 const TYPE = "SLIDER"
 function getTemplate(styleConfig) {
+    const i18n = styleConfig && styleConfig.i18n ? styleConfig.i18n : {};
+    const sliderTitleSize = i18n.slider_title_size || "16px";
+    const sliderTitle = i18n.slider_title || "拖动滑块完成拼图";
     return `
 <div id="tianai-captcha" class="tianai-captcha-slider">
     <div class="slider-tip">
-        <span id="tianai-captcha-slider-move-track-font" style="font-size: ${styleConfig.i18n.slider_title_size}">${styleConfig.i18n.slider_title}</span>
+        <span id="tianai-captcha-slider-move-track-font" style="font-size: ${sliderTitleSize}">${sliderTitle}</span>
     </div>
     <div class="content">
         <div class="bg-img-div">
@@ -56,12 +59,21 @@ class Slider extends CommonCaptcha{
     init(captchaData, endCallback, loadSuccessCallback) {
         // 重载样式
         this.destroy();
+        if (!this.boxEl) {
+            return this;
+        }
         this.boxEl.append(getTemplate(this.styleConfig));
         this.el = this.boxEl.find("#tianai-captcha");
+        if (!this.el) {
+            return this;
+        }
         this.loadStyle();
         // 按钮绑定事件
-        this.el.find("#tianai-captcha-slider-move-btn").mousedown(down.bind(null,this));
-        this.el.find("#tianai-captcha-slider-move-btn").touchstart( down.bind(null,this));
+        const moveBtn = this.el.find("#tianai-captcha-slider-move-btn");
+        if (moveBtn) {
+            moveBtn.mousedown(down.bind(null,this));
+            moveBtn.touchstart(down.bind(null,this));
+        }
         // 绑定全局
         // window.currentCaptcha = this;
         // 载入验证码
@@ -81,17 +93,33 @@ class Slider extends CommonCaptcha{
     }
 
     destroy () {
+        if (!this.boxEl) {
+            destroyEvent(this);
+            return;
+        }
         const existsCaptchaEl = this.boxEl.children("#tianai-captcha");
         if (existsCaptchaEl) {
             existsCaptchaEl.remove();
         }
-        destroyEvent();
+        destroyEvent(this);
     }
     doMove() {
-        const moveX = this.currentCaptchaData.moveX;
-        this.el.find("#tianai-captcha-slider-move-btn").css("transform", "translate(" + moveX + "px, 0px)")
-        this.el.find("#tianai-captcha-slider-img-div").css("transform", "translate(" + moveX + "px, 0px)")
-        this.el.find("#tianai-captcha-slider-move-track-mask").css("width", moveX + "px")
+        if (!this.el || !this.currentCaptchaData) {
+            return;
+        }
+        const moveX = this.currentCaptchaData.moveX || 0;
+        const moveBtn = this.el.find("#tianai-captcha-slider-move-btn");
+        const sliderImgDiv = this.el.find("#tianai-captcha-slider-img-div");
+        const trackMask = this.el.find("#tianai-captcha-slider-move-track-mask");
+        if (moveBtn) {
+            moveBtn.css("transform", "translate(" + moveX + "px, 0px)")
+        }
+        if (sliderImgDiv) {
+            sliderImgDiv.css("transform", "translate(" + moveX + "px, 0px)")
+        }
+        if (trackMask) {
+            trackMask.css("width", moveX + "px")
+        }
     }
     loadStyle () {
         let sliderImg = "";
@@ -103,17 +131,35 @@ class Slider extends CommonCaptcha{
             moveTrackMaskBgColor = styleConfig.moveTrackMaskBgColor;
             moveTrackMaskBorderColor = styleConfig.moveTrackMaskBorderColor;
         }
-        this.el.find(".slider-move .slider-move-btn").css("background-image", "url(" + sliderImg + ")");
+        if (!this.el) {
+            return;
+        }
+        const moveBtn = this.el.find(".slider-move .slider-move-btn");
+        const trackMask = this.el.find("#tianai-captcha-slider-move-track-mask");
+        if (moveBtn) {
+            moveBtn.css("background-image", "url(" + sliderImg + ")");
+        }
         // this.el.find("#tianai-captcha-slider-move-track-font").text(title);
-        this.el.find("#tianai-captcha-slider-move-track-mask").css("border-color", moveTrackMaskBorderColor);
-        this.el.find("#tianai-captcha-slider-move-track-mask").css("background-color", moveTrackMaskBgColor);
+        if (trackMask) {
+            trackMask.css("border-color", moveTrackMaskBorderColor);
+            trackMask.css("background-color", moveTrackMaskBgColor);
+        }
     }
     loadCaptchaForData (that, data) {
+        if (!that || !that.el || !data || !data.data) {
+            return;
+        }
         const bgImg = that.el.find("#tianai-captcha-slider-bg-img");
         const sliderImg = that.el.find("#tianai-captcha-slider-move-img");
-        bgImg.attr("src", data.data.backgroundImage);
-        sliderImg.attr("src", data.data.templateImage);
+        if (!bgImg || !sliderImg) {
+            return;
+        }
+        bgImg.attr("src", data.data.backgroundImage || "");
+        sliderImg.attr("src", data.data.templateImage || "");
         bgImg.on("load",() => {
+            if (!that || !that.el) {
+                return;
+            }
             that.currentCaptchaData = initConfig(bgImg.width(), bgImg.height(), sliderImg.width(), sliderImg.height(), 300 - 63 + 5);
             that.currentCaptchaData.currentCaptchaId = data.data.id;
         });

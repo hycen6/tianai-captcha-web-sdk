@@ -2,6 +2,7 @@ import StyleConfig from "./styleConfig";
 import {Dom,http} from "../common/common";
 class CaptchaConfig {
     constructor(args) {
+        args = args || {};
         if (!args.bindEl) {
             throw new Error("[TAC] 必须配置 [bindEl]用于将验证码绑定到该元素上");
         }
@@ -83,7 +84,8 @@ class CaptchaConfig {
         // 如果content-type是json，那么data就是json字符串, 这里直接匹配所有header是否包含application/json
         if (requestParam.headers ) {
             for (const key in requestParam.headers){
-                if(requestParam.headers[key].indexOf("application/json") > -1) {
+                const headerValue = requestParam.headers[key];
+                if(typeof headerValue === "string" && headerValue.indexOf("application/json") > -1) {
                     if (typeof requestParam.data !== "string") {
                         requestParam.data = JSON.stringify(requestParam.data);
                     }
@@ -142,25 +144,31 @@ class CaptchaConfig {
             this._postRequest("validCaptcha", requestParam, res, c, tac);
             return res;
         }).then(res => {
-            if (res.code == 200) {
+            if (res && res.code == 200) {
                 const useTimes = (data.stopTime - data.startTime) / 1000;
-                c.showTips(`验证成功,耗时${useTimes}秒`, 1, () => this.validSuccess(res, c, tac));
+                if (c && c.showTips) {
+                    c.showTips(`验证成功,耗时${useTimes}秒`, 1, () => this.validSuccess(res, c, tac));
+                }
             } else {
                 let tipMsg = "验证失败，请重新尝试!";
-                if (res.code) {
+                if (res && res.code) {
                     if (res.code != 4001) {
                         tipMsg = "验证码被黑洞吸走了！";
                     }
                 }
-                c.showTips(tipMsg, 0, () => this.validFail(res, c, tac));
+                if (c && c.showTips) {
+                    c.showTips(tipMsg, 0, () => this.validFail(res, c, tac));
+                }
             }
         }).catch(e => {
-            let tipMsg = c.styleConfig.i18n.tips_error;
-            if (e.code && e.code != 200) {
-                if (res.code != 4001) {
-                    tipMsg = c.styleConfig.i18n.tips_4001;
+            let tipMsg = c?.styleConfig?.i18n?.tips_error || "验证失败，请重新尝试!";
+            if (e && e.code && e.code != 200) {
+                if (e.code != 4001) {
+                    tipMsg = c?.styleConfig?.i18n?.tips_4001 || tipMsg;
                 }
-                c.showTips(tipMsg, 0, () => this.validFail(res, c, tac));
+            }
+            if (c && c.showTips) {
+                c.showTips(tipMsg, 0, () => this.validFail(e, c, tac));
             }
         })
 
@@ -173,7 +181,9 @@ class CaptchaConfig {
     }
 
     validFail(res, c, tac) {
-        tac.reloadCaptcha();
+        if (tac && tac.reloadCaptcha) {
+            tac.reloadCaptcha();
+        }
     }
 }
 

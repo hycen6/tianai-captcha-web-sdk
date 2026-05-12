@@ -22,8 +22,14 @@ const template =
     </div>
     `;
 function createCaptchaByType(type, tac) {
+    if (!tac || !tac.config || !tac.config.domBindEl) {
+        return null;
+    }
     const box = tac.config.domBindEl.find("#tianai-captcha-box");
-    const styleConfig = tac.style;
+    if (!box) {
+        return null;
+    }
+    const styleConfig = tac.style || {};
     switch (type) {
         case "SLIDER":
             return new Slider(box, styleConfig);
@@ -53,17 +59,26 @@ class TianAiCaptcha {
 
     init() {
         this.destroyWindow();
+        if (!this.config || !this.config.domBindEl) {
+            return this;
+        }
         this.config.domBindEl.append(template);
         this.domTemplate = this.config.domBindEl.find("#tianai-captcha-parent");
         clearAllPreventDefault(this.domTemplate);
         this.loadStyle();
         // 绑定按钮事件
-        this.config.domBindEl.find("#tianai-captcha-slider-refresh-btn").click((el) => {
-            this.btnRefreshFun(el, this);
-        });
-        this.config.domBindEl.find("#tianai-captcha-slider-close-btn").click((el) => {
-            this.btnCloseFun(el, this);
-        });
+        const refreshBtn = this.config.domBindEl.find("#tianai-captcha-slider-refresh-btn");
+        const closeBtn = this.config.domBindEl.find("#tianai-captcha-slider-close-btn");
+        if (refreshBtn) {
+            refreshBtn.click((el) => {
+                this.btnRefreshFun(el, this);
+            });
+        }
+        if (closeBtn) {
+            closeBtn.click((el) => {
+                this.btnCloseFun(el, this);
+            });
+        }
         // 加载验证码
         this.reloadCaptcha();
         return this;
@@ -82,27 +97,42 @@ class TianAiCaptcha {
         })
     }
     showLoading() {
-        this.config.domBindEl.find("#tianai-captcha-loading").css("display", "block");
+        const loadingEl = this.config?.domBindEl?.find("#tianai-captcha-loading");
+        if (loadingEl) {
+            loadingEl.css("display", "block");
+        }
     }
 
     closeLoading() {
-        this.config.domBindEl.find("#tianai-captcha-loading").css("display", "none");
+        const loadingEl = this.config?.domBindEl?.find("#tianai-captcha-loading");
+        if (loadingEl) {
+            loadingEl.css("display", "none");
+        }
     }
 
     loadStyle() {
         // 设置样式
-        const bgUrl = this.style.bgUrl;
-        const logoUrl = this.style.logoUrl;
+        const bgUrl = this.style?.bgUrl;
+        const logoUrl = this.style?.logoUrl;
         if (bgUrl) {
             // 背景图片
-            this.config.domBindEl.find("#tianai-captcha-bg-img").css("background-image", "url(" + bgUrl + ")");
+            const bgEl = this.config.domBindEl.find("#tianai-captcha-bg-img");
+            if (bgEl) {
+                bgEl.css("background-image", "url(" + bgUrl + ")");
+            }
         }
         if (logoUrl && logoUrl !== "") {
             // logo
-            this.config.domBindEl.find("#tianai-captcha-logo").attr("src", logoUrl);
+            const logoEl = this.config.domBindEl.find("#tianai-captcha-logo");
+            if (logoEl) {
+                logoEl.attr("src", logoUrl);
+            }
         } else if (logoUrl === null){
             // 删除logo
-            this.config.domBindEl.find("#tianai-captcha-logo").css("display", "none");
+            const logoEl = this.config.domBindEl.find("#tianai-captcha-logo");
+            if (logoEl) {
+                logoEl.css("display", "none");
+            }
         }
     }
 
@@ -118,62 +148,78 @@ class TianAiCaptcha {
 
     openCaptcha() {
         setTimeout(() => {
-
-            this.C.el.css("transform", "translateX(0)")
+            if (this.C && this.C.el) {
+                this.C.el.css("transform", "translateX(0)")
+            }
         }, 10)
     }
 
     createCaptcha() {
+        if (!this.config || !this.config.requestCaptchaData) {
+            this.closeLoading();
+            return;
+        }
         this.config.requestCaptchaData().then(data => {
             this.closeLoading();
-            if (!data.code) {
-                throw new Error("[TAC] 后台验证码接口数据错误!!!");
+            if (!data || !data.code) {
+                return;
             }
-            let captchaType = data.code === 200 ? data.data?.type : "DISABLED"
+            let captchaType = data.code === 200 ? data.data?.type : "DISABLED";
             const captcha = createCaptchaByType(captchaType, this);
             if (captcha == null) {
-                throw new Error("[TAC] 未知的验证码类型[" + captchaType + "]");
+                return;
             }
             captcha.init(data, (d, c) => {
                 // 验证
-                const currentCaptchaData = c.currentCaptchaData;
-                const data = {
+                const currentCaptchaData = c && c.currentCaptchaData;
+                if (!currentCaptchaData || !currentCaptchaData.startTime || !currentCaptchaData.stopTime) {
+                    return;
+                }
+                const validData = {
                     bgImageWidth: currentCaptchaData.bgImageWidth,
                     bgImageHeight: currentCaptchaData.bgImageHeight,
                     templateImageWidth: currentCaptchaData.templateImageWidth,
                     templateImageHeight: currentCaptchaData.templateImageHeight,
                     startTime: currentCaptchaData.startTime.getTime(),
                     stopTime: currentCaptchaData.stopTime.getTime(),
-                    trackList: currentCaptchaData.trackList,
+                    trackList: currentCaptchaData.trackList || [],
                 };
                 if (c.type === 'ROTATE_DEGREE' || c.type === 'ROTATE') {
-                    data.bgImageWidth = c.currentCaptchaData.end;
+                    validData.bgImageWidth = currentCaptchaData.end;
                 }
                 if (currentCaptchaData.data) {
-                    data.data = currentCaptchaData.data;
+                    validData.data = currentCaptchaData.data;
                 }
                 // 清空
-                const id = c.currentCaptchaData.currentCaptchaId;
+                const id = currentCaptchaData.currentCaptchaId;
                 c.currentCaptchaData = undefined;
                 // 调用验证接口
-                this.config.validCaptcha(id, data, c, this)
+                if (this.config.validCaptcha) {
+                    this.config.validCaptcha(id, validData, c, this)
+                }
             })
             this.C = captcha;
             this.openCaptcha()
+        }).catch(() => {
+            this.closeLoading();
         });
     }
 
     destroyCaptcha(callback) {
-        if (this.C) {
+        if (this.C && this.C.el) {
             this.C.el.css("transform", "translateX(300px)")
             setTimeout(() => {
-                this.C.destroy();
+                if (this.C) {
+                    this.C.destroy();
+                }
                 if (callback) {
                     callback();
                 }
             }, 500)
         } else {
-            callback();
+            if (callback) {
+                callback();
+            }
         }
     }
 
